@@ -131,8 +131,8 @@ function seed(){
  const T=(o)=>Object.assign({id:uid("TRX"),no_dok:"",no_transfer:"",pihak:"",approver:"",alasan:"",dibuat:new Date().toISOString()},o);
  return {
   Master_Item:[
-   M("ART-DPX","ARTIKEL","Duplex","SDM,HSL","250,310,350,400","lembar","Bahan mentah"),
-   M("ART-IVR","ARTIKEL","Ivory","IKVC,GC2","200,215,230,250,270,300","lembar","Bahan mentah"),
+   M("ART-DPX","ARTIKEL","Duplex","SDM,HSL","250,310,350,400","pack","Bahan mentah"),
+   M("ART-IVR","ARTIKEL","Ivory","IKVC,GC2","200,215,230,250,270,300","pack","Bahan mentah"),
    M("UK-65100","UKURAN","65x100","","","cm","Ukuran standar"),
    M("UK-70100","UKURAN","70x100","","","cm","Ukuran standar"),
    M("UK-79109","UKURAN","79x109","","","cm","Ukuran standar"),
@@ -144,32 +144,13 @@ function seed(){
    M("BL-BLANKET","BAHAN","Blanket mesin","","","pcs","Kebutuhan mesin cetak"),
    M("BL-SPUN","BAHAN","Spunbond","","","roll","Bahan finishing"),
    M("PRD-DUS","PRODUK","Dus jadi","","","pcs","Produk jadi")],
-  Stok_Transaksi:[
-   T({tanggal:d(-12),gudang:"PZ",tipe:"MASUK",item:"Duplex",jenis:"SDM",gram:"310",ukuran:"79x109",qty:18000,satuan:"lembar",no_dok:"SJ-00871",pihak:"PT Kertas Nusantara",pic:"Mei"}),
-   T({tanggal:d(-12),gudang:"PZ",tipe:"MASUK",item:"Ivory",jenis:"IKVC",gram:"250",ukuran:"70x100",qty:12500,satuan:"lembar",no_dok:"SJ-00871",pihak:"PT Kertas Nusantara",pic:"Mei"}),
-   T({tanggal:d(-10),gudang:"PZ",tipe:"MASUK",item:"Chemical",jenis:"",gram:"",ukuran:"-",qty:6,satuan:"drum",no_dok:"SJ-00880",pihak:"CV Kimia Jaya",pic:"Mei"}),
-   T({tanggal:d(-8),gudang:"PZ",tipe:"KELUAR",item:"Duplex",jenis:"SDM",gram:"310",ukuran:"79x109",qty:6000,satuan:"lembar",no_transfer:"TR-261120-01",pihak:"Transfer ke PD produksi dus A",pic:"Mei"}),
-   T({tanggal:d(-8),gudang:"PD",tipe:"MASUK",item:"Duplex",jenis:"SDM",gram:"310",ukuran:"79x109",qty:6000,satuan:"lembar",no_transfer:"TR-261120-01",pihak:"Transfer dari PZ produksi dus A",pic:"Wulan"}),
-   T({tanggal:d(-5),gudang:"PZ",tipe:"KELUAR",item:"Ivory",jenis:"IKVC",gram:"250",ukuran:"70x100",qty:4000,satuan:"lembar",no_dok:"MKL-DEMO1",pihak:"Jasa laminating — CV Laminasi Prima",pic:"Mei"}),
-   T({tanggal:d(-3),gudang:"PD",tipe:"ADJUST",item:"Duplex",jenis:"SDM",gram:"310",ukuran:"79x109",qty:-120,satuan:"lembar",alasan:"sobek saat handling, hasil opname rak B",pic:"Wulan",approver:""}),
-   T({tanggal:d(-2),gudang:"PZ",tipe:"ADJUST",item:"Chemical",jenis:"",gram:"",ukuran:"-",qty:-1,satuan:"drum",alasan:"susut penguapan, opname bulanan",pic:"Mei",approver:"Mei"})],
-  PO_Bahan:[
-   {id:uid("POB"),tanggal:d(-14),no_po:"PO-B-001",supplier:"PT Kertas Nusantara",item:"Duplex",jenis:"SDM",gram:"310",ukuran:"79x109",qty_estimasi:20000,qty_fix:18000,satuan:"lembar",harga_satuan:1850,nilai:33300000,status:"Datang",pembuat:"Dewi",catatan:"realita kurang 2.000 lembar"},
-   {id:uid("POB"),tanggal:d(-7),no_po:"PO-B-002",supplier:"PT Spunbond Sejahtera",item:"Spunbond",jenis:"",gram:"",ukuran:"-",qty_estimasi:40,qty_fix:"",satuan:"roll",harga_satuan:"",nilai:"",status:"Dipesan",pembuat:"Dewi",catatan:"harga menyusul dari owner"}],
-  PO_Produk:[
-   {id:uid("POP"),tanggal:d(-11),no_po:"PO-P-014",client:"PT Snack Mandiri",produk:"Dus snack 30x20x10",qty:25000,satuan:"pcs",deadline_kirim:d(3),progres:"Pengeleman",status:"Berjalan",pencatat:"Dewi",catatan:""},
-   {id:uid("POP"),tanggal:d(-6),no_po:"PO-P-015",client:"CV Roti Kencana",produk:"Dus roti 25x25x8",qty:12000,satuan:"pcs",deadline_kirim:d(9),progres:"Cetak",status:"Berjalan",pencatat:"Dewi",catatan:"menunggu plat CTP desain baru"}],
-  Jadwal:[
-   {id:uid("JDW"),tanggal:d(-1),po_produk:"PO-P-014",jenis_jadwal:"Die cut / pon",mesin_regu:"Mesin pon 2",pic:"Kateno",status:"Selesai",catatan:""},
-   {id:uid("JDW"),tanggal:d(0),po_produk:"PO-P-014",jenis_jadwal:"Pengeleman",mesin_regu:"Regu A",pic:"Aldi",status:"Berjalan",catatan:""},
-   {id:uid("JDW"),tanggal:d(2),po_produk:"PO-P-015",jenis_jadwal:"Die cut / pon",mesin_regu:"Mesin pon 1",pic:"Kateno",status:"Dijadwalkan",catatan:""}],
-  Pengiriman:[
-   {id:uid("KRM"),tanggal:d(-4),po_produk:"PO-P-013",client:"PT Snack Mandiri",qty_kirim:8000,no_sj:"SJ-K-052",pic:"Aldi",status:"Terkirim",catatan:"pengiriman tahap 1"}],
-  Invoice:[
-   {id:uid("INV"),tanggal:d(-4),no_invoice:"INV-0231",po_produk:"PO-P-013",client:"PT Snack Mandiri",nilai:21600000,jatuh_tempo:d(4),status_bayar:"Belum",follow_up_terakhir:"",catatan:""},
-   {id:uid("INV"),tanggal:d(-20),no_invoice:"INV-0228",po_produk:"PO-P-011",client:"CV Roti Kencana",nilai:9800000,jatuh_tempo:d(-2),status_bayar:"Belum",follow_up_terakhir:d(-1)+" — ditelepon, janji bayar minggu ini",catatan:""}],
-  Maklon:[
-   {id:"MKL-DEMO1",tanggal_kirim:d(-5),jenis_jasa:"Jasa laminating",pihak:"CV Laminasi Prima",item:"Ivory",jenis:"IKVC",gram:"250",ukuran:"70x100",qty_kirim:4000,tanggal_kembali:"",qty_kembali:"",status:"Di pihak maklon",pic:"Mei",catatan:""}],
+  Stok_Transaksi:[],
+  PO_Bahan:[],
+  PO_Produk:[],
+  Jadwal:[],
+  Pengiriman:[],
+  Invoice:[],
+  Maklon:[],
   Pengguna:[
    {nama:"Owner",gudang:"PZ+PD",peran:"Owner",hak_khusus:"Lihat semua, sugest qty, instruksi plat CTP",aktif:"YA"},
    {nama:"Nur",gudang:"PZ",peran:"Penerimaan barang",hak_khusus:"Terima fisik & TTD, tidak input sistem",aktif:"YA"},
@@ -329,7 +310,7 @@ function readItem(prefix){
   if(!a) return {item,jenis:"",gram:"",ukuran:"-",satuan:satuanOf(item)};
   let uk=$(prefix+"-uk").value;
   if(uk==="__c") uk=($(prefix+"-custom").value||"").trim().replace(/\s/g,"").replace("×","x");
-  return {item,jenis:$(prefix+"-jenis").value,gram:$(prefix+"-gram").value,ukuran:uk,satuan:a.satuan||"lembar"};
+  return {item,jenis:$(prefix+"-jenis").value,gram:$(prefix+"-gram").value,ukuran:uk,satuan:a.satuan||"pack"};
 }
 
 /* ================= tampilan ================= */
@@ -345,9 +326,9 @@ function renderNav(){
 }
 function banners(){
   let h=`<div class="banner b-warn"><b>Ini versi demo untuk dicoba-coba</b>
-    Semua isinya data contoh. Apa pun yang Anda tambah, ubah, atau setujui hanya tersimpan di browser perangkat ini,
-    tidak terkirim ke siapa pun dan tidak menyentuh data asli pabrik. Tiap orang yang membuka link ini punya
-    salinan sendiri. Klik "Mulai ulang demo" kalau datanya sudah berantakan.</div>`;
+    Mulai dari kosong — silakan isi sendiri transaksinya. Apa pun yang Anda tambah hanya tersimpan di browser
+    perangkat ini, tidak terkirim ke siapa pun. Tiap orang yang membuka link ini punya salinan sendiri.
+    Klik "Mulai ulang demo" untuk mengosongkan lagi.</div>`;
   if(!ME) h+=`<div class="banner b-ok"><b>Coba dari sudut pandang orang berbeda</b>
     Klik "Masuk sebagai…" di kanan atas. Hak input berubah mengikuti orangnya: Mei memegang stok PZ,
     Wulan input PD, Aldi menyetujui adjust PD dan mengatur pengiriman, Dewi memegang PO dan invoice.</div>`;
@@ -445,13 +426,12 @@ function vStok(){
       <span class="spacer"></span>
     </div>
     <div class="scroll"><table><thead><tr><th>Gudang</th><th>Item</th><th>Jenis</th><th class="n">Gram</th><th>Ukuran</th>
-      <th class="n">Masuk</th><th class="n">Keluar</th><th class="n">Adjust</th><th class="n">Stok</th><th>Satuan</th><th class="n">Berat (kg)</th></tr></thead>
+      <th class="n">Masuk</th><th class="n">Keluar</th><th class="n">Adjust</th><th class="n">Stok</th><th>Satuan</th></tr></thead>
       <tbody>${rows.length?rows.map(r=>`<tr>
         <td><span class="tag t-${String(r.gudang).toLowerCase()}">${esc(r.gudang)}</span></td>
         <td>${esc(r.item)}</td><td>${esc(r.jenis||"—")}</td><td class="n">${esc(r.gram||"—")}</td><td>${esc(r.ukuran||"—")}</td>
         <td class="n">${nf(r.in)}</td><td class="n">${nf(r.out)}</td><td class="n">${r.adj?(r.adj>0?"+":"")+nf(r.adj):"—"}</td>
-        <td class="n ${r.stok<0?"neg":""}" style="font-weight:600">${nf(r.stok)}</td><td>${esc(r.satuan)}</td>
-        <td class="n">${r.berat?nf2(r.berat):"—"}</td></tr>`).join(""):`<tr><td colspan="11" class="empty">Belum ada transaksi.</td></tr>`}
+        <td class="n ${r.stok<0?"neg":""}" style="font-weight:600">${nf(r.stok)}</td><td>${esc(r.satuan)}</td></tr>`).join(""):`<tr><td colspan="10" class="empty">Belum ada transaksi. Mulai dari tab Transaksi Stok.</td></tr>`}
       </tbody></table></div>
     <div class="hint">Adjust yang belum disetujui tidak dihitung di saldo.</div></div>`;
   $("s-g").onchange=e=>{fStok.g=e.target.value;vStok();};
