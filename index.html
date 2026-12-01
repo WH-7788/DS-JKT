@@ -92,7 +92,7 @@ dialog::backdrop{background:rgba(30,28,25,.38)}
 </header>
 <main>
   <div id="banner"></div>
-  <div id="view"><div class="card"><div class="empty">Memuat data dari Google Sheets…</div></div></div>
+  <div id="view"></div>
 </main>
 
 <dialog id="dlg"><div class="dhead"><h3 id="dlg-title"></h3><span class="spacer"></span>
@@ -355,6 +355,8 @@ function banners(){
 }
 function render(){
   renderNav(); banners(); setConn();
+  ({dash:vDash,stok:vStok,trx:vTrx,pobahan:vPoBahan,poproduk:vPoProduk,jadwal:vJadwal,
+    kirim:vKirim,invoice:vInvoice,maklon:vMaklon,master:vMaster}[tab])();
 }
 function approveAdj(id){
   const t=DB.Stok_Transaksi.rows.find(x=>x.id===id); if(!t)return;
