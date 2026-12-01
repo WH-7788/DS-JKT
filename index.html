@@ -374,6 +374,225 @@ function approveAdj(id){
   };
 }
 
+/* ---------- dashboard ---------- */
+function vDash(){
+  const sPZ=saldo("PZ"), sPD=saldo("PD");
+  const tot=a=>a.reduce((x,r)=>x+r.stok,0);
+  const minus=[...sPZ,...sPD].filter(r=>r.stok<0);
+  const pend=adjPending();
+  const po=DB.PO_Produk.rows.filter(p=>String(p.status||"").toLowerCase()!=="selesai");
+  const dekat=po.filter(p=>{const d=daysTo(p.deadline_kirim);return d!==null&&d<=7;})
+    .sort((a,b)=>String(a.deadline_kirim).localeCompare(String(b.deadline_kirim)));
+  const inv=invoiceOpen().filter(i=>{const d=daysTo(i.jatuh_tempo);return d!==null&&d<=7;})
+    .sort((a,b)=>String(a.jatuh_tempo).localeCompare(String(b.jatuh_tempo)));
+  const poB=DB.PO_Bahan.rows.filter(p=>!String(p.qty_fix).trim()||!String(p.harga_satuan).trim());
+  $("view").innerHTML=`
+  <div class="stat">
+    <div><div class="k">Stok gudang PZ</div><div class="v">${nf(tot(sPZ))} <span class="u">unit</span></div></div>
+    <div><div class="k">Stok gudang PD</div><div class="v">${nf(tot(sPD))} <span class="u">unit</span></div></div>
+    <div><div class="k">Adjust menunggu persetujuan</div><div class="v ${pend.length?"neg":""}">${nf(pend.length)}</div></div>
+    <div><div class="k">Stok minus</div><div class="v ${minus.length?"neg":""}">${nf(minus.length)} <span class="u">item</span></div></div>
+    <div><div class="k">Barang di pihak maklon</div><div class="v">${nf(maklonOpen().length)} <span class="u">pengiriman</span></div></div>
+    <div><div class="k">PO produk berjalan</div><div class="v">${nf(po.length)}</div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h2>Deadline kirim 7 hari ke depan</h2>
+      ${dekat.length?`<table><thead><tr><th>PO</th><th>Client</th><th>Deadline</th><th>Progres</th></tr></thead><tbody>
+      ${dekat.map(p=>{const d=daysTo(p.deadline_kirim);
+        return `<tr><td><b>${esc(p.no_po)}</b></td><td>${esc(p.client)}</td>
+        <td><span class="tag ${d<0?"t-out":d<=2?"t-warn":"t-mute"}">${esc(p.deadline_kirim)}${d<0?" · lewat":" · "+d+" hr"}</span></td>
+        <td>${esc(p.progres||"—")}</td></tr>`;}).join("")}</tbody></table>`:`<div class="empty">Tidak ada yang mendekati deadline.</div>`}
+    </div>
+    <div class="card"><h2>Invoice jatuh tempo</h2>
+      ${inv.length?`<table><thead><tr><th>Invoice</th><th>Client</th><th class="n">Nilai</th><th>Jatuh tempo</th></tr></thead><tbody>
+      ${inv.map(i=>{const d=daysTo(i.jatuh_tempo);
+        return `<tr><td><b>${esc(i.no_invoice)}</b></td><td>${esc(i.client)}</td><td class="n">${rp(i.nilai)}</td>
+        <td><span class="tag ${d<0?"t-out":"t-warn"}">${esc(i.jatuh_tempo)}${d<0?" · lewat":" · "+d+" hr"}</span></td></tr>`;}).join("")}
+      </tbody></table>`:`<div class="empty">Tidak ada invoice jatuh tempo dekat.</div>`}
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h2>PO bahan belum lengkap</h2>
+      ${poB.length?`<table><thead><tr><th>No PO</th><th>Item</th><th class="n">Estimasi</th><th class="n">Fix</th><th>Kurang</th></tr></thead><tbody>
+      ${poB.slice(0,10).map(p=>`<tr><td>${esc(p.no_po)}</td><td>${esc(p.item)} ${esc(p.jenis)} ${esc(p.gram)}</td>
+        <td class="n">${nf(p.qty_estimasi)}</td><td class="n">${String(p.qty_fix).trim()?nf(p.qty_fix):"—"}</td>
+        <td>${!String(p.qty_fix).trim()?'<span class="tag t-warn">qty fix</span> ':""}${!String(p.harga_satuan).trim()?'<span class="tag t-mute">harga</span>':""}</td></tr>`).join("")}
+      </tbody></table>`:`<div class="empty">Semua PO bahan sudah lengkap.</div>`}
+    </div>
+    <div class="card"><h2>Adjust menunggu persetujuan</h2>
+      ${pend.length?`<table><thead><tr><th>Tanggal</th><th>Gudang</th><th>Item</th><th class="n">Selisih</th><th>Alasan</th></tr></thead><tbody>
+      ${pend.map(t=>`<tr><td>${esc(t.tanggal)}</td><td><span class="tag t-${t.gudang.toLowerCase()}">${esc(t.gudang)}</span></td>
+        <td>${esc(t.item)} ${esc(t.jenis)} ${esc(t.gram)} ${esc(t.ukuran)}</td>
+        <td class="n">${Number(t.qty)>0?"+":""}${nf(t.qty)}</td><td>${esc(t.alasan||"—")}</td></tr>`).join("")}
+      </tbody></table><div class="hint">Setujui di tab Transaksi Stok.</div>`:`<div class="empty">Tidak ada yang menunggu.</div>`}
+    </div>
+  </div>`;
+}
+
+/* ---------- stok ---------- */
+let fStok={g:"",q:"",nol:false};
+function vStok(){
+  const rows=saldo(fStok.g).filter(r=>!fStok.nol||r.stok!==0)
+    .filter(r=>!fStok.q||`${r.item} ${r.jenis} ${r.gram} ${r.ukuran}`.toLowerCase().includes(fStok.q.toLowerCase()));
+  $("view").innerHTML=`<div class="card"><h2>Saldo stok</h2>
+    <div class="bar" style="margin-bottom:11px">
+      <select id="s-g" style="width:auto"><option value="">Dua gudang</option>
+        <option value="PZ"${fStok.g==="PZ"?" selected":""}>PZ — bahan mentah</option>
+        <option value="PD"${fStok.g==="PD"?" selected":""}>PD — finishing</option></select>
+      <input id="s-q" placeholder="Cari item…" value="${esc(fStok.q)}" style="width:200px">
+      <label style="margin:0;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink);display:flex;gap:6px;align-items:center">
+        <input type="checkbox" id="s-nol" ${fStok.nol?"checked":""} style="width:auto"> Sembunyikan stok 0</label>
+      <span class="spacer"></span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Gudang</th><th>Item</th><th>Jenis</th><th class="n">Gram</th><th>Ukuran</th>
+      <th class="n">Masuk</th><th class="n">Keluar</th><th class="n">Adjust</th><th class="n">Stok</th><th>Satuan</th><th class="n">Berat (kg)</th></tr></thead>
+      <tbody>${rows.length?rows.map(r=>`<tr>
+        <td><span class="tag t-${String(r.gudang).toLowerCase()}">${esc(r.gudang)}</span></td>
+        <td>${esc(r.item)}</td><td>${esc(r.jenis||"—")}</td><td class="n">${esc(r.gram||"—")}</td><td>${esc(r.ukuran||"—")}</td>
+        <td class="n">${nf(r.in)}</td><td class="n">${nf(r.out)}</td><td class="n">${r.adj?(r.adj>0?"+":"")+nf(r.adj):"—"}</td>
+        <td class="n ${r.stok<0?"neg":""}" style="font-weight:600">${nf(r.stok)}</td><td>${esc(r.satuan)}</td>
+        <td class="n">${r.berat?nf2(r.berat):"—"}</td></tr>`).join(""):`<tr><td colspan="11" class="empty">Belum ada transaksi.</td></tr>`}
+      </tbody></table></div>
+    <div class="hint">Adjust yang belum disetujui tidak dihitung di saldo.</div></div>`;
+  $("s-g").onchange=e=>{fStok.g=e.target.value;vStok();};
+  $("s-q").oninput=e=>{fStok.q=e.target.value;vStok();};
+  $("s-nol").onchange=e=>{fStok.nol=e.target.checked;vStok();};
+}
+
+/* ---------- transaksi stok ---------- */
+let trxMode="MASUK";
+function vTrx(){
+  const pend=adjPending();
+  $("view").innerHTML=`
+  <div class="card"><h2>Catat transaksi stok</h2>
+    <div class="bar" style="margin-bottom:12px">
+      ${["MASUK","KELUAR","TRANSFER","ADJUST"].map(m=>`<button class="btn ${m===trxMode?"primary":""}" data-m="${m}">${
+        m==="MASUK"?"Barang masuk":m==="KELUAR"?"Barang keluar":m==="TRANSFER"?"Transfer PZ → PD":"Adjust / opname"}</button>`).join("")}
+    </div>
+    <div id="trx-form"></div>
+  </div>
+  ${pend.length?`<div class="card"><h2>Menunggu persetujuan (${pend.length})</h2>
+    <table><thead><tr><th>Tanggal</th><th>Gudang</th><th>Item</th><th class="n">Selisih</th><th>Alasan</th><th>Dicatat</th><th></th></tr></thead>
+    <tbody>${pend.map(t=>{
+      const allow=t.gudang==="PZ"?can("approve_pz"):can("approve_pd");
+      return `<tr><td>${esc(t.tanggal)}</td><td><span class="tag t-${String(t.gudang).toLowerCase()}">${esc(t.gudang)}</span></td>
+      <td>${esc(t.item)} ${esc(t.jenis)} ${esc(t.gram)} ${esc(t.ukuran)}</td>
+      <td class="n">${Number(t.qty)>0?"+":""}${nf(t.qty)}</td><td>${esc(t.alasan||"—")}</td><td>${esc(t.pic||"—")}</td>
+      <td>${allow?`<button class="btn sm primary" data-ap="${esc(t.id)}">Setujui</button>`:
+        `<span class="hint">menunggu ${t.gudang==="PZ"?"Mei":"Aldi"}</span>`}</td></tr>`;}).join("")}
+    </tbody></table></div>`:""}
+  <div class="card"><h2>Riwayat terakhir</h2>
+    <div class="scroll"><table><thead><tr><th>Tanggal</th><th>Gudang</th><th>Jenis</th><th>Item</th><th class="n">Qty</th>
+      <th>Dokumen</th><th>Pihak</th><th>PIC</th><th>Status</th></tr></thead><tbody>
+      ${DB.Stok_Transaksi.rows.slice().reverse().slice(0,60).map(t=>`<tr>
+        <td>${esc(t.tanggal)}</td><td><span class="tag t-${String(t.gudang).toLowerCase()}">${esc(t.gudang)}</span></td>
+        <td><span class="tag ${t.tipe==="MASUK"?"t-in":t.tipe==="KELUAR"?"t-out":"t-adj"}">${esc(t.tipe)}</span></td>
+        <td>${esc(t.item)} ${esc(t.jenis)} ${esc(t.gram)} ${esc(t.ukuran)}</td>
+        <td class="n">${nf(t.qty)}</td><td>${esc(t.no_dok||t.no_transfer||"—")}</td><td>${esc(t.pihak||"—")}</td><td>${esc(t.pic||"—")}</td>
+        <td>${t.tipe==="ADJUST"?(String(t.approver||"").trim()?`<span class="tag t-in">disetujui ${esc(t.approver)}</span>`:`<span class="tag t-warn">menunggu</span>`):""}</td>
+      </tr>`).join("")||`<tr><td colspan="9" class="empty">Belum ada transaksi.</td></tr>`}
+    </tbody></table></div></div>`;
+  $("view").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{trxMode=b.dataset.m;vTrx();});
+  $("view").querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>approveAdj(b.dataset.ap));
+  trxForm();
+}
+function trxForm(){
+  const m=trxMode, box=$("trx-form");
+  const gudangSel=`<div><label>Gudang</label><select id="t-g"><option value="PZ">PZ — bahan mentah</option><option value="PD">PD — finishing</option></select></div>`;
+  box.innerHTML=`
+    <div class="grid g4" style="margin-bottom:10px">
+      <div><label>Tanggal</label><input type="date" id="t-tgl" value="${today()}"></div>
+      ${m==="TRANSFER"?`<div><label>Dari → ke</label><input readonly value="PZ → PD"></div>
+        <div><label>No. transfer</label><input id="t-notr" value="TR-${today().replace(/-/g,"").slice(2)}-"></div>`:gudangSel}
+      ${m==="MASUK"?`<div><label>No. dokumen (SJ/PO)</label><input id="t-dok" placeholder="SJ-00123"></div>
+        <div><label>Supplier</label><input id="t-pihak" placeholder="nama supplier"></div>`:""}
+      ${m==="KELUAR"?`<div><label>No. dokumen</label><input id="t-dok" placeholder="SPK / SJ"></div>
+        <div><label>Tujuan</label><input id="t-pihak" placeholder="produksi / client"></div>`:""}
+      ${m==="TRANSFER"?`<div><label>Keperluan</label><input id="t-pihak" placeholder="mis. produksi dus A"></div>`:""}
+      ${m==="ADJUST"?`<div><label>Cara</label><select id="t-mode"><option value="delta">Selisih (+/−)</option>
+        <option value="set">Stok fisik hasil opname</option></select></div>
+        <div><label>Alasan (wajib)</label><input id="t-alasan" placeholder="mis. selisih opname rak A"></div>`:""}
+    </div>
+    ${itemPicker("t")}
+    <div class="grid g4" style="margin-top:10px">
+      <div><label id="lb-qty">Jumlah</label><input type="number" id="t-qty" step="1"></div>
+      <div><label>Stok sistem saat ini</label><input id="t-now" readonly></div>
+      <div><label>PIC</label><input id="t-pic" value="${esc(ME||"")}"></div>
+      <div style="align-self:end"><button class="btn primary" id="t-save" style="width:100%">Simpan</button></div>
+    </div>
+    <div class="hint" id="t-warn"></div>`;
+  const upd=()=>{
+    const it=readItem("t");
+    const g=m==="TRANSFER"?"PZ":($("t-g")?$("t-g").value:"PZ");
+    const now=stokOf(g,it.item,it.jenis,it.gram,it.ukuran);
+    $("t-now").value=nf(now)+" "+it.satuan;
+    const q=Number($("t-qty").value)||0;
+    let w="";
+    if(m==="ADJUST"){
+      const d=$("t-mode").value==="set"?q-now:q;
+      w=`Saldo akan menjadi ${nf(now+d)} ${it.satuan} (mutasi ${d>0?"+":""}${nf(d)}).`;
+      $("lb-qty").textContent=$("t-mode").value==="set"?"Stok fisik":"Selisih (boleh minus)";
+    }else if((m==="KELUAR"||m==="TRANSFER")&&q>now){
+      w=`⚠ stok ${g} hanya ${nf(now)} ${it.satuan} — akan minus ${nf(q-now)}.`;
+    }
+    $("t-warn").textContent=w; $("t-warn").className="hint"+(w.startsWith("⚠")?" neg":"");
+  };
+  wireItemPicker("t",upd);
+  $("t-qty").oninput=upd; if($("t-g"))$("t-g").onchange=upd; if($("t-mode"))$("t-mode").onchange=upd;
+  upd();
+  $("t-save").onclick=()=>saveTrx(m);
+}
+async function saveTrx(m){
+  const it=readItem("t");
+  if(!it.ukuran){ toast("Ukuran kustom belum diisi.",true); return; }
+  const q=Number($("t-qty").value);
+  if(!isFinite(q)||q===0){ toast("Jumlah belum diisi.",true); return; }
+  const tgl=$("t-tgl").value, pic=$("t-pic").value.trim()||ME||"";
+  const base={tanggal:tgl,item:it.item,jenis:it.jenis,gram:it.gram,ukuran:it.ukuran,satuan:it.satuan,pic,dibuat:new Date().toISOString()};
+  const g=m==="TRANSFER"?"PZ":($("t-g")?$("t-g").value:"PZ");
+  if(m!=="ADJUST"&&q<0){ toast("Jumlah harus positif.",true); return; }
+  if(m==="MASUK"||m==="KELUAR"){
+    if(g==="PZ"&&!can("input_pz")&&!isOwner()){ toast("Input stok PZ hak Mei.",true); return; }
+    if(g==="PD"&&!can("input_pd")&&!isOwner()){ toast("Input stok PD hak Wulan atau Aldi.",true); return; }
+    await busy(()=>appendRow("Stok_Transaksi",{...base,id:uid("TRX"),gudang:g,tipe:m,qty:q,
+      no_dok:($("t-dok")?$("t-dok").value.trim():""),pihak:($("t-pihak")?$("t-pihak").value.trim():"")}),
+      `Transaksi ${m} tersimpan di spreadsheet.`);
+  }else if(m==="TRANSFER"){
+    const no=$("t-notr").value.trim()||uid("TR");
+    await busy(async()=>{
+      await appendRow("Stok_Transaksi",{...base,id:uid("TRX"),gudang:"PZ",tipe:"KELUAR",qty:q,
+        no_transfer:no,pihak:"Transfer ke PD "+($("t-pihak").value.trim())});
+      await appendRow("Stok_Transaksi",{...base,id:uid("TRX"),gudang:"PD",tipe:"MASUK",qty:q,
+        no_transfer:no,pihak:"Transfer dari PZ "+($("t-pihak").value.trim())});
+    },`Transfer ${no} tercatat: keluar PZ dan masuk PD.`);
+  }else{
+    const alasan=$("t-alasan").value.trim();
+    if(!alasan){ toast("Alasan adjust wajib diisi.",true); return; }
+    const now=stokOf(g,it.item,it.jenis,it.gram,it.ukuran);
+    const d=$("t-mode").value==="set"?q-now:q;
+    if(!d){ toast("Tidak ada selisih untuk dicatat.",true); return; }
+    const auto=(g==="PZ"&&can("approve_pz"))||(g==="PD"&&can("approve_pd"));
+    await busy(()=>appendRow("Stok_Transaksi",{...base,id:uid("TRX"),gudang:g,tipe:"ADJUST",qty:d,
+      alasan,approver:auto?ME:""}),
+      auto?`Adjust ${g} tersimpan dan langsung disetujui.`:`Adjust ${g} tersimpan, menunggu persetujuan ${g==="PZ"?"Mei":"Aldi"}.`);
+  }
+}
+function approveAdj(id){
+  const t=DB.Stok_Transaksi.rows.find(x=>x.id===id); if(!t)return;
+  openDlg("Setujui penyesuaian stok",
+    `<p>${esc(t.item)} ${esc(t.jenis)} ${esc(t.gram)} ${esc(t.ukuran)} di gudang <b>${esc(t.gudang)}</b>.</p>
+     <p>Selisih <b>${Number(t.qty)>0?"+":""}${nf(t.qty)}</b> ${esc(t.satuan||"")} — alasan: ${esc(t.alasan||"—")}</p>
+     <label>Catatan persetujuan (opsional)</label><input id="ap-note">`,
+    `<button class="btn" id="ap-no">Batal</button><button class="btn primary" id="ap-yes">Setujui sebagai ${esc(ME||"")}</button>`);
+  $("ap-no").onclick=()=>$("dlg").close();
+  $("ap-yes").onclick=async()=>{
+    const note=$("ap-note").value.trim();
+    $("dlg").close();
+    await busy(()=>updateById("Stok_Transaksi",id,{approver:ME,
+      alasan:t.alasan+(note?" | disetujui: "+note:"")}),"Penyesuaian disetujui dan masuk ke saldo.");
+  };
+}
+
 /* ---------- PO bahan ---------- */
 function vPoBahan(){
   const rows=DB.PO_Bahan.rows.slice().reverse();
