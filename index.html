@@ -114,7 +114,8 @@ const daysTo=d=>{if(!d)return null;const t=new Date(d+"T00:00:00"),n=new Date(to
 
 /* ================= data demo (tersimpan di browser ini) ================= */
 let connState="demo", loading=false, loadErr="";
-const LS="erp-dus-demo-v1";
+const LS="erp-dus-demo-v2";
+try{ localStorage.removeItem("erp-dus-demo-v1"); }catch(e){}
 const HEADS={
  Master_Item:["id","tipe","nama","jenis","gram","satuan","kategori","aktif"],
  Stok_Transaksi:["id","tanggal","gudang","tipe","item","jenis","gram","ukuran","qty","satuan","no_dok","no_transfer","pihak","pic","approver","alasan","dibuat"],
