@@ -655,7 +655,7 @@ function vPoBahan(){
       <td class="n">${fix?nf(fix)+(sel?` <span class="tag ${sel<0?"t-out":"t-in"}">${sel>0?"+":""}${nf(sel)}</span>`:""):'<span class="tag t-warn">belum</span>'}</td>
       <td class="n">${hrg?rp(hrg):'<span class="tag t-mute">menyusul</span>'}</td>
       <td class="n">${nilai?rp(nilai):"—"}</td>
-      <td>${esc(p.status||"Draft")}</td>
+      <td>${esc(p.status||"Draft")}${poSudahMasuk(p)?` <span class="tag t-in">stok ✓</span>`:""}</td>
       <td style="white-space:nowrap">${can("qty_fix")?`<button class="btn sm" data-fix="${esc(p.id)}">qty fix</button>`
         :(!fix?`<span class="hint">qty fix diisi Wulan</span>`:"")}
         ${can("po_bahan")?`<button class="btn sm" data-hrg="${esc(p.id)}">harga</button>`:""}</td></tr>`;}).join("")
@@ -677,9 +677,13 @@ function vPoBahan(){
   $("view").querySelectorAll("[data-fix]").forEach(b=>b.onclick=()=>editPO(b.dataset.fix,"fix"));
   $("view").querySelectorAll("[data-hrg]").forEach(b=>b.onclick=()=>editPO(b.dataset.hrg,"harga"));
 }
+const poSudahMasuk=p=>DB.Stok_Transaksi.rows.some(t=>t.tipe==="MASUK"
+  && String(t.no_dok)===String(p.no_po) && t.item===p.item
+  && String(t.gram)===String(p.gram) && String(t.ukuran)===String(p.ukuran));
 function editPO(id,mode){
   const p=DB.PO_Bahan.rows.find(x=>x.id===id); if(!p)return;
   const isFix=mode==="fix";
+  const masuk=poSudahMasuk(p);
   openDlg(isFix?"Isi qty fix (hitungan gudang PZ)":"Isi harga satuan",
     `<p class="hint" style="margin-top:0">${esc(p.no_po)} · ${esc(p.item)} ${esc(p.jenis)} ${esc(p.gram)} ${esc(p.ukuran)}
       · estimasi ${nf(p.qty_estimasi)} ${esc(p.satuan||"")}</p>
@@ -687,17 +691,37 @@ function editPO(id,mode){
      <input type="number" id="e-val" value="${esc(isFix?p.qty_fix:p.harga_satuan)}">
      <label style="margin-top:9px">Status</label>
      <select id="e-st">${["Draft","Dipesan","Datang","Selesai"].map(s=>`<option ${String(p.status)===s?"selected":""}>${s}</option>`).join("")}</select>
-     <label style="margin-top:9px">Catatan</label><input id="e-cat" value="${esc(p.catatan)}">`,
+     <label style="margin-top:9px">Catatan</label><input id="e-cat" value="${esc(p.catatan)}">
+     ${isFix?(masuk?`<div class="banner b-ok" style="margin:11px 0 0">Barang PO ini sudah pernah masuk stok,
+        jadi tidak akan dicatat dua kali. Kalau ada tambahan kiriman, catat lewat tab Transaksi Stok.</div>`
+      :`<div style="margin-top:11px;border-top:1px solid var(--line);padding-top:10px">
+        <label style="margin:0 0 6px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink);display:flex;gap:7px;align-items:center">
+          <input type="checkbox" id="e-post" checked style="width:auto"> Sekalian catat sebagai barang masuk ke stok</label>
+        <label>Masuk ke gudang</label>
+        <select id="e-gd"><option value="PZ">PZ — bahan mentah</option><option value="PD">PD — finishing</option></select>
+        <div class="hint">Qty fix yang dipakai, bukan estimasi. Transaksinya memakai no. PO sebagai no. dokumen.</div>
+      </div>`):""}`,
     `<button class="btn" id="e-no">Batal</button><button class="btn primary" id="e-yes">Simpan</button>`);
   $("e-no").onclick=()=>$("dlg").close();
   $("e-yes").onclick=async()=>{
     const v=$("e-val").value, st=$("e-st").value, cat=$("e-cat").value.trim();
+    const post=isFix&&!masuk&&$("e-post")&&$("e-post").checked;
+    const gd=$("e-gd")?$("e-gd").value:"PZ";
     $("dlg").close();
     const patch=isFix?{qty_fix:v,status:st,catatan:cat}:{harga_satuan:v,status:st,catatan:cat};
     const qty=Number(isFix?v:p.qty_fix)||Number(p.qty_estimasi)||0;
     const hrg=Number(isFix?p.harga_satuan:v)||0;
     patch.nilai=qty&&hrg?qty*hrg:"";
-    await busy(()=>updateById("PO_Bahan",id,patch),"PO bahan diperbarui.");
+    const q=Number(v)||0;
+    if(post&&q>0) patch.status = st==="Draft"||st==="Dipesan" ? "Datang" : st;
+    await busy(async()=>{
+      await updateById("PO_Bahan",id,patch);
+      if(post&&q>0){
+        await appendRow("Stok_Transaksi",{id:uid("TRX"),tanggal:today(),gudang:gd,tipe:"MASUK",item:p.item,
+          jenis:p.jenis,gram:p.gram,ukuran:p.ukuran,qty:q,satuan:p.satuan||"pack",no_dok:p.no_po,
+          pihak:p.supplier,pic:ME||"",dibuat:new Date().toISOString()});
+      }
+    }, post&&q>0?`Qty fix tersimpan dan ${nf(q)} ${p.satuan||"pack"} masuk stok ${gd}.`:"PO bahan diperbarui.");
   };
 }
 
